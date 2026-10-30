@@ -90,8 +90,9 @@ router.get('/:id/stream', auth, async (req, res) => {
     return res.status(403).json({ error: 'Forbidden' });
   }
 
-  // If already done, return immediately
-  if (submission.verdict !== 'PENDING') {
+  // If already terminal, return immediately. RUNNING is still streamable.
+  const terminalVerdicts = ['ACCEPTED', 'WRONG_ANSWER', 'TIME_LIMIT_EXCEEDED', 'MEMORY_LIMIT_EXCEEDED', 'RUNTIME_ERROR', 'COMPILATION_ERROR'];
+  if (terminalVerdicts.includes(submission.verdict)) {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -135,19 +136,25 @@ router.get('/:id/stream', auth, async (req, res) => {
     cleanup();
   };
 
+  const onActive = ({ jobId }) => {
+    if (jobId === submissionId) send({ type: 'judging', submissionId });
+  };
+
   const cleanup = () => {
     clearInterval(heartbeat);
     queueEvents.off('completed', onCompleted);
     queueEvents.off('failed', onFailed);
+    queueEvents.off('active', onActive);
     if (!res.writableEnded) res.end();
   };
 
   queueEvents.on('completed', onCompleted);
   queueEvents.on('failed', onFailed);
+  queueEvents.on('active', onActive);
   req.on('close', cleanup);
 
   // Send initial status
-  send({ type: 'queued', submissionId });
+  send({ type: submission.verdict === 'RUNNING' ? 'judging' : 'queued', submissionId });
 
   // Timeout after 3 minutes (safety net)
   setTimeout(() => {

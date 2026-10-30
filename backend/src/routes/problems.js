@@ -136,6 +136,31 @@ router.get('/', async (req, res) => {
 });
 
 // GET /api/problems/:slug — problem detail (with sample test cases)
+// GET /api/problems/progress — authenticated user's problem progress summary
+// This route must stay before /:slug so "progress" is not treated as a slug.
+router.get('/progress', auth, async (req, res) => {
+  try {
+    const progress = await prisma.userProgress.findMany({
+      where: { userId: req.user.id },
+      select: {
+        problemId: true,
+        status: true,
+        problem: { select: { slug: true } },
+      },
+    });
+
+    res.json({
+      items: progress.map((item) => ({
+        problemId: item.problemId,
+        slug: item.problem.slug,
+        status: item.status,
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/problems/admin/create - admin-only problem creation
 router.post('/admin/create', auth, requireAdmin, async (req, res) => {
   try {
@@ -322,6 +347,9 @@ router.get('/:slug/progress', auth, async (req, res) => {
 router.post('/:slug/progress', auth, async (req, res) => {
   try {
     const { status } = req.body;
+    if (!['ATTEMPTED', 'SOLVED', 'REVISIT'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid progress status' });
+    }
     const problem = await prisma.problem.findUnique({ where: { slug: req.params.slug } });
     if (!problem) return res.status(404).json({ error: 'Problem not found' });
 

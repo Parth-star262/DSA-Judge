@@ -40,6 +40,10 @@ const processJudgeJob = async (job) => {
   const prisma = require('../services/prisma');
   const { submissionId, userId, problemSlug, code, language } = job.data;
   logger.info({ submissionId, problemSlug, language }, '[Worker] Processing submission');
+  await prisma.submission.update({
+    where: { id: submissionId },
+    data: { verdict: 'RUNNING' },
+  });
 
   const problem = await prisma.problem.findUnique({
     where: { slug: problemSlug },

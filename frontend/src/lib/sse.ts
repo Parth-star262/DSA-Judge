@@ -2,6 +2,7 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api'
 
 export type SSEEvent =
   | { type: 'queued'; submissionId: string }
+  | { type: 'judging'; submissionId: string }
   | { type: 'heartbeat' }
   | { type: 'complete'; result: JudgeResult }
   | { type: 'error'; error: string }

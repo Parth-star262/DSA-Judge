@@ -18,6 +18,7 @@ jest.mock('bullmq', () => ({
 
 jest.mock('../src/services/prisma', () => ({
   problem: { findUnique: jest.fn() },
+  submission: { update: jest.fn() },
 }));
 
 jest.mock('../src/services/submissionJudge', () => ({
@@ -60,6 +61,10 @@ describe('submission queue pipeline', () => {
     await expect(processJudgeJob({
       data: { submissionId: 'sub-1', userId: 'user-1', problemSlug: 'two-sum', code: 'solution', language: 'cpp' },
     })).resolves.toEqual(result);
+    expect(prisma.submission.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { verdict: 'RUNNING' },
+    });
     expect(judgeSubmission).toHaveBeenCalledWith({
       submissionId: 'sub-1',
       userId: 'user-1',

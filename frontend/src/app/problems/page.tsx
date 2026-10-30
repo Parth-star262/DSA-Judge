@@ -19,6 +19,14 @@ interface Problem {
   isPremium: boolean;
 }
 
+type ProgressStatus = 'ATTEMPTED' | 'SOLVED' | 'REVISIT';
+
+interface ProgressItem {
+  problemId: string;
+  slug: string;
+  status: ProgressStatus;
+}
+
 interface Topic {
   id: string;
   name: string;
@@ -53,6 +61,7 @@ export default function ProblemsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState<'ALL' | 'EASY' | 'MEDIUM' | 'HARD'>('ALL');
   const { user } = useAuth();
+  const [progressBySlug, setProgressBySlug] = useState<Record<string, ProgressStatus>>({});
 
   useEffect(() => {
     api
@@ -63,6 +72,29 @@ export default function ProblemsPage() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      return () => {
+        active = false;
+      };
+    }
+
+    api.get('/problems/progress')
+      .then((response) => {
+        if (!active) return;
+        const items = (response.data?.items || []) as ProgressItem[];
+        setProgressBySlug(Object.fromEntries(items.map((item) => [item.slug, item.status])));
+      })
+      .catch(() => {
+        if (active) setProgressBySlug({});
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const toggleTopic = (id: string) => {
     setExpanded((prev) => {
@@ -97,6 +129,15 @@ export default function ProblemsPage() {
 
   const totalProblems = useMemo(() => topics.reduce((acc, t) => acc + t.problems.length, 0), [topics]);
   const filteredTotal = useMemo(() => filteredTopics.reduce((acc, t) => acc + t.problems.length, 0), [filteredTopics]);
+  const progressSummary = useMemo(() => {
+    const availableSlugs = new Set(topics.flatMap((topic) => topic.problems.map((problem) => problem.slug)));
+    const statuses = Object.entries(progressBySlug)
+      .filter(([slug]) => availableSlugs.has(slug))
+      .map(([, status]) => status);
+    const solved = statuses.filter((status) => status === 'SOLVED').length;
+    const attempted = statuses.filter((status) => status === 'ATTEMPTED' || status === 'REVISIT').length;
+    return { solved, attempted, total: totalProblems };
+  }, [progressBySlug, totalProblems, topics]);
 
   if (loading) {
     return (
@@ -111,7 +152,7 @@ export default function ProblemsPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-16 relative">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 md:py-14 relative">
       {/* Ambient background glows */}
       <div className="absolute top-10 right-10 w-96 h-96 bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute bottom-10 left-10 w-96 h-96 bg-purple-600/10 rounded-full blur-[140px] pointer-events-none" />
@@ -129,8 +170,31 @@ export default function ProblemsPage() {
         </p>
       </motion.div>
 
+      {user && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-7 grid grid-cols-1 sm:grid-cols-3 gap-3 relative z-10"
+        >
+          <div className="rounded-2xl border border-emerald-400/15 bg-emerald-400/[0.06] px-4 py-3">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300/80">Completed</div>
+            <div className="mt-1 text-2xl font-black text-emerald-200">{progressSummary.solved}</div>
+          </div>
+          <div className="rounded-2xl border border-amber-400/15 bg-amber-400/[0.06] px-4 py-3">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300/80">In progress</div>
+            <div className="mt-1 text-2xl font-black text-amber-200">{progressSummary.attempted}</div>
+          </div>
+          <div className="rounded-2xl border border-indigo-400/15 bg-indigo-400/[0.06] px-4 py-3">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-300/80">Sheet progress</div>
+            <div className="mt-1 text-2xl font-black text-indigo-200">
+              {progressSummary.solved}/{progressSummary.total}
+            </div>
+          </div>
+        </motion.div>
+      )}
+
       {/* Search & Filter Toolbar */}
-      <div className="glass-panel p-4 rounded-2xl border border-white/10 mb-8 flex flex-col sm:flex-row gap-4 items-center justify-between relative z-10 shadow-xl">
+      <div className="glass-panel p-4 rounded-2xl border border-white/[0.07] mb-8 flex flex-col sm:flex-row gap-4 items-center justify-between relative z-10 shadow-xl">
         {/* Search Bar Input */}
         <div className="relative w-full sm:w-80">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -211,6 +275,7 @@ export default function ProblemsPage() {
             const easyCount = topic.problems.filter((p) => p.difficulty === 'EASY').length;
             const medCount = topic.problems.filter((p) => p.difficulty === 'MEDIUM').length;
             const hardCount = topic.problems.filter((p) => p.difficulty === 'HARD').length;
+            const topicSolved = topic.problems.filter((p) => progressBySlug[p.slug] === 'SOLVED').length;
 
             return (
               <motion.div
@@ -242,6 +307,11 @@ export default function ProblemsPage() {
                   </div>
 
                   <div className="flex items-center gap-3">
+                    {user && (
+                      <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-400/15 bg-emerald-400/[0.06] px-3 py-1 text-xs font-bold text-emerald-300">
+                        {topicSolved}/{topic.problems.length} complete
+                      </span>
+                    )}
                     <span className="bg-slate-800/80 border border-slate-700/50 rounded-full px-3 py-1 text-xs font-bold text-slate-300">
                       {topic.problems.length} Problem{topic.problems.length !== 1 ? 's' : ''}
                     </span>
@@ -274,8 +344,14 @@ export default function ProblemsPage() {
                             <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-indigo-500 to-purple-500 transform -translate-x-full group-hover:translate-x-0 transition-transform" />
 
                             <div className="flex items-center gap-4 flex-1">
-                              <div className="text-slate-600 group-hover:text-indigo-400 transition-colors">
-                                <Circle size={15} />
+                              <div className={`transition-colors ${
+                                progressBySlug[p.slug] === 'SOLVED'
+                                  ? 'text-emerald-400'
+                                  : progressBySlug[p.slug] === 'ATTEMPTED' || progressBySlug[p.slug] === 'REVISIT'
+                                  ? 'text-amber-400'
+                                  : 'text-slate-600 group-hover:text-indigo-400'
+                              }`}>
+                                {progressBySlug[p.slug] === 'SOLVED' ? <CheckCircle2 size={16} /> : <Circle size={15} />}
                               </div>
                               <div className="flex items-center gap-2">
                                 <span className="text-slate-500 font-mono text-xs w-6">{idx + 1}.</span>
@@ -287,6 +363,21 @@ export default function ProblemsPage() {
                             </div>
 
                             <div className="flex items-center gap-4">
+                              {progressBySlug[p.slug] && (
+                                <span className={`hidden sm:inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                                  progressBySlug[p.slug] === 'SOLVED'
+                                    ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300'
+                                    : progressBySlug[p.slug] === 'REVISIT'
+                                    ? 'border-violet-400/20 bg-violet-400/10 text-violet-300'
+                                    : 'border-amber-400/20 bg-amber-400/10 text-amber-300'
+                                }`}>
+                                  {progressBySlug[p.slug] === 'SOLVED'
+                                    ? 'Completed'
+                                    : progressBySlug[p.slug] === 'REVISIT'
+                                    ? 'Revisit'
+                                    : 'Attempted'}
+                                </span>
+                              )}
                               <DiffBadge d={p.difficulty} />
                               <div className="opacity-0 group-hover:opacity-100 transition-opacity text-indigo-400 hidden sm:flex items-center gap-1 text-xs font-bold bg-indigo-500/10 border border-indigo-500/20 px-3 py-1 rounded-full">
                                 Solve <PlayCircle size={14} />

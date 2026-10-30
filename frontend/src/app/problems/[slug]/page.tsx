@@ -330,8 +330,8 @@ export default function ProblemPage() {
     try {
       return await new Promise<SubmissionResult>((resolve, reject) => {
         const cleanup = streamSubmission(submissionId, token, (event) => {
-          if (event.type === 'queued') {
-            setStreamStatus('queued');
+          if (event.type === 'queued' || event.type === 'judging') {
+            setStreamStatus(event.type);
             return;
           }
 
