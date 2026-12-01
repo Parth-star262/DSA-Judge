@@ -159,6 +159,7 @@ export default function ProblemPage() {
   const [isDraggingWidth, setIsDraggingWidth] = useState(false);
   const [mobileTab, setMobileTab] = useState<'problem' | 'code' | 'result'>('problem');
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const savedWidth = Number(window.localStorage.getItem(DIVIDER_STORAGE_KEY));
@@ -260,9 +261,12 @@ export default function ProblemPage() {
 
   async function handleRun() {
     if (!user) {
-      alert('Please login to run code');
+      setWorkspaceNotice('Please sign in to run your code against test cases.');
+      setShowOutput(true);
+      setMobileTab('result');
       return;
     }
+    setWorkspaceNotice(null);
     const starterForCurrent = getStarter(slug, language);
     if (code.trim() === starterForCurrent.trim()) {
       setRunResult({
@@ -366,14 +370,19 @@ export default function ProblemPage() {
 
   async function handleSubmit() {
     if (!user) {
-      alert('Please login to submit');
+      setWorkspaceNotice('Please sign in to submit your solution for judging.');
+      setShowOutput(true);
+      setMobileTab('result');
       return;
     }
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     if (!token) {
-      alert('Please login to submit');
+      setWorkspaceNotice('Your session expired. Please sign in again to submit.');
+      setShowOutput(true);
+      setMobileTab('result');
       return;
     }
+    setWorkspaceNotice(null);
 
     setSubmitLoading(true);
     setSubmitResult(null);
@@ -426,7 +435,7 @@ export default function ProblemPage() {
   const handleEnroll = async () => {
     const res = await enroll();
     if (!res.ok) {
-      alert(res.message || 'Enrollment failed');
+      setWorkspaceNotice(res.message || 'Enrollment failed.');
       if ((res.message || '').toLowerCase().includes('login')) {
         router.push('/login');
       }
@@ -760,6 +769,15 @@ export default function ProblemPage() {
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              onClick={() => setShowShortcuts(true)}
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+              className="hidden sm:inline-flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] border border-white/[0.08] cursor-pointer transition-colors"
+            >
+              <HelpCircle size={14} />
+            </button>
+            <button
               onClick={() => {
                 setShowOutput(!showOutput);
                 setMobileTab('result');
@@ -794,7 +812,26 @@ export default function ProblemPage() {
         </div>
 
         {/* Collapsible Output Drawer */}
-        <div className="bg-[#050718] flex flex-col overflow-y-auto overflow-x-hidden min-h-0 relative">
+        <div className="bg-[#06070d] flex flex-col overflow-y-auto overflow-x-hidden min-h-0 relative">
+          {workspaceNotice && (
+            <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+              <span>{workspaceNotice}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                {!user && (
+                  <Link href="/login" className="font-bold text-indigo-300 hover:text-indigo-200 underline">
+                    Sign In
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceNotice(null)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
           {showOutput && (
             <div className="p-4 space-y-4">
               {/* Sample Test Case Selector */}

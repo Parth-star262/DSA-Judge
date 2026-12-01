@@ -1,90 +1,27 @@
 'use client';
 
-import { useCallback } from "react";
-import Particles from "@tsparticles/react";
-import { type Container, type Engine } from "@tsparticles/engine";
-import { loadSlim } from "@tsparticles/slim";
-
 export default function LiveTheme() {
-  const particlesInit = useCallback(async (engine: Engine) => {
-    // this loads the tsparticles package bundle, it's the easiest method for getting everything ready
-    // starting from v2 you can add only the features you need reducing the bundle size
-    await loadSlim(engine);
-  }, []);
-
-  const particlesLoaded = useCallback(async () => {}, []);
-
   return (
-    <Particles
-      id="tsparticles"
-      // @ts-expect-error - TS doesn't recognize init prop in this version of particles-react
-      init={particlesInit}
-      loaded={particlesLoaded}
-      className="absolute inset-0 z-0"
-      options={{
-        background: {
-          color: {
-            value: "transparent",
-          },
-        },
-        fpsLimit: 120,
-        interactivity: {
-          events: {
-            onHover: {
-              enable: true,
-              mode: "grab",
-            },
-          },
-          modes: {
-            grab: {
-              distance: 140,
-              links: {
-                opacity: 0.8,
-                color: "#7c3aed"
-              }
-            },
-          },
-        },
-        particles: {
-          color: {
-            value: "#a78bfa",
-          },
-          links: {
-            color: "#6366f1",
-            distance: 150,
-            enable: true,
-            opacity: 0.3,
-            width: 1,
-          },
-          move: {
-            direction: "none",
-            enable: true,
-            outModes: {
-              default: "bounce",
-            },
-            random: false,
-            speed: 1,
-            straight: false,
-          },
-          number: {
-            density: {
-              enable: true,
-            },
-            value: 80,
-          },
-          opacity: {
-            value: 0.5,
-          },
-          shape: {
-            type: "circle",
-          },
-          size: {
-            value: { min: 1, max: 3 },
-          },
-        },
-        detectRetina: true,
-        fullScreen: { enable: false },
-      }}
-    />
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      {/* Subtle architectural coordinate grid */}
+      <div className="absolute inset-0 bg-grid-architect [mask-image:radial-gradient(ellipse_75%_60%_at_50%_15%,#000_25%,transparent_100%)] opacity-80" />
+
+      {/* Top spotlight radial gradient */}
+      <div
+        className="absolute -top-48 left-1/2 -translate-x-1/2 h-[540px] w-[960px] rounded-full blur-[120px] opacity-40"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(99, 102, 241, 0.36) 0%, rgba(139, 92, 246, 0.18) 45%, transparent 75%)',
+        }}
+      />
+
+      {/* Secondary cool cyan accent glow */}
+      <div
+        className="absolute top-[38%] -right-32 h-[420px] w-[420px] rounded-full blur-[130px] opacity-25"
+        style={{
+          background: 'radial-gradient(circle, rgba(6, 182, 212, 0.28) 0%, transparent 70%)',
+        }}
+      />
+    </div>
   );
 }

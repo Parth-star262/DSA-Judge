@@ -158,15 +158,15 @@ export default function ProblemsPage() {
       <div className="absolute bottom-10 left-10 w-96 h-96 bg-purple-600/10 rounded-full blur-[140px] pointer-events-none" />
 
       {/* Header Banner */}
-      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-8 relative z-10">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-extrabold uppercase tracking-widest mb-3">
-          <ShieldCheck size={14} /> Striver&apos;s A2Z DSA Sheet Aligned
+      <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} className="mb-8 relative z-10">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-xs font-semibold uppercase tracking-wider mb-3">
+          <ShieldCheck size={14} /> Topic-Wise Practice Sheet
         </div>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight mb-3 font-['Outfit']">
+        <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-white tracking-tight mb-2.5">
           Curated DSA Problems
         </h1>
-        <p className="text-slate-400 text-base sm:text-lg">
-          Master data structures topic-by-topic. Solve {totalProblems} core problems with sub-second judge execution.
+        <p className="text-slate-400 text-base sm:text-lg max-w-2xl">
+          Master data structures topic by topic. Solve {totalProblems} curated problems with isolated code execution and complexity analysis.
         </p>
       </motion.div>
 
@@ -174,20 +174,29 @@ export default function ProblemsPage() {
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-7 grid grid-cols-1 sm:grid-cols-3 gap-3 relative z-10"
+          className="mb-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5 relative z-10"
         >
-          <div className="rounded-2xl border border-emerald-400/15 bg-emerald-400/[0.06] px-4 py-3">
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300/80">Completed</div>
-            <div className="mt-1 text-2xl font-black text-emerald-200">{progressSummary.solved}</div>
+          <div className="glass-panel rounded-2xl border border-emerald-500/20 px-5 py-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Completed</div>
+            <div className="mt-1 text-2xl font-extrabold text-emerald-300">{progressSummary.solved}</div>
           </div>
-          <div className="rounded-2xl border border-amber-400/15 bg-amber-400/[0.06] px-4 py-3">
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300/80">In progress</div>
-            <div className="mt-1 text-2xl font-black text-amber-200">{progressSummary.attempted}</div>
+          <div className="glass-panel rounded-2xl border border-amber-500/20 px-5 py-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300/80">In Progress</div>
+            <div className="mt-1 text-2xl font-extrabold text-amber-300">{progressSummary.attempted}</div>
           </div>
-          <div className="rounded-2xl border border-indigo-400/15 bg-indigo-400/[0.06] px-4 py-3">
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-300/80">Sheet progress</div>
-            <div className="mt-1 text-2xl font-black text-indigo-200">
-              {progressSummary.solved}/{progressSummary.total}
+          <div className="glass-panel rounded-2xl border border-indigo-500/20 px-5 py-4">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-indigo-300/80">
+              <span>Sheet Progress</span>
+              <span className="font-mono">{progressSummary.total > 0 ? Math.round((progressSummary.solved / progressSummary.total) * 100) : 0}%</span>
+            </div>
+            <div className="mt-1 text-2xl font-extrabold text-indigo-200">
+              {progressSummary.solved} / {progressSummary.total}
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                style={{ width: `${progressSummary.total > 0 ? (progressSummary.solved / progressSummary.total) * 100 : 0}%` }}
+              />
             </div>
           </div>
         </motion.div>

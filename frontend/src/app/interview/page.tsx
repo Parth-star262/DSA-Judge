@@ -65,12 +65,17 @@ const formatDuration = (s: number) => {
 // ─── Score Card Component ──────────────────────────────────────────────────────
 function ScoreCard({ result }: { result: QuestionResult }) {
   const [open, setOpen] = useState(false);
-  const color = result.score >= 7 ? 'emerald' : result.score >= 5 ? 'amber' : 'red';
+  const style =
+    result.score >= 7
+      ? { box: 'bg-emerald-500/5 border-emerald-500/20', score: 'text-emerald-300' }
+      : result.score >= 5
+      ? { box: 'bg-amber-500/5 border-amber-500/20', score: 'text-amber-300' }
+      : { box: 'bg-rose-500/5 border-rose-500/20', score: 'text-rose-300' };
   return (
-    <div className={`rounded-2xl border p-4 bg-${color}-500/5 border-${color}-500/20`}>
-      <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between gap-3">
+    <div className={`rounded-2xl border p-4 ${style.box}`}>
+      <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between gap-3 cursor-pointer text-left">
         <div className="flex items-center gap-3">
-          <div className={`text-2xl font-bold text-${color}-300`}>{result.score}/10</div>
+          <div className={`text-2xl font-bold ${style.score}`}>{result.score}/10</div>
           <div>
             <div className="text-sm font-semibold text-white">{result.topic}</div>
             <div className="text-xs text-slate-400">{formatDuration(result.timeTakenSeconds)} • Click to expand</div>
@@ -303,7 +308,7 @@ export default function InterviewPage() {
       setSelectedSessionId(sessionId);
       localStorage.setItem('coach-session-id', sessionId);
       setInput('');
-      setQuestionToScore(activeTranscript.length > 0 ? activeTranscript[activeTranscript.length - 1].content : null);
+      setQuestionToScore(res.data.message || null);
       setQuestionStartedAt(new Date().toISOString());
       await loadSessions();
     } catch (err: unknown) {
@@ -340,7 +345,7 @@ export default function InterviewPage() {
       const res = await api.post(`/coach/session/${currentSession.id}/score-question`, {
         questionText: questionToScore,
         userAnswer: input,
-        topic: questionTopic || mode === 'topic-focus' ? topicFocus : 'General',
+        topic: questionTopic || (mode === 'topic-focus' ? topicFocus : 'General'),
         startedAt: questionStartedAt,
       });
       setCurrentSession((prev) => prev ? {
@@ -467,10 +472,10 @@ export default function InterviewPage() {
             <select
               value={topicFocus}
               onChange={(e) => setTopicFocus(e.target.value)}
-              className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-sm text-slate-100 outline-none focus:border-fuchsia-500/50"
+              className="rounded-xl bg-[#0b0d17] border border-white/10 px-3 py-2 text-sm text-slate-100 outline-none focus:border-fuchsia-500/50"
             >
-              <option value="">Select topic...</option>
-              {ALL_TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
+              <option value="" className="bg-[#0b0d17] text-slate-100">Select topic...</option>
+              {ALL_TOPICS.map((t) => <option key={t} value={t} className="bg-[#0b0d17] text-slate-100">{t}</option>)}
             </select>
           )}
 
@@ -644,10 +649,10 @@ export default function InterviewPage() {
                     <select
                       value={questionTopic}
                       onChange={(e) => setQuestionTopic(e.target.value)}
-                      className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs text-slate-300 outline-none focus:border-fuchsia-500/40"
+                      className="rounded-xl bg-[#0b0d17] border border-white/10 px-3 py-2 text-xs text-slate-300 outline-none focus:border-fuchsia-500/40"
                     >
-                      <option value="General">Topic: General</option>
-                      {ALL_TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
+                      <option value="General" className="bg-[#0b0d17] text-slate-200">Topic: General</option>
+                      {ALL_TOPICS.map((t) => <option key={t} value={t} className="bg-[#0b0d17] text-slate-200">{t}</option>)}
                     </select>
                     <button
                       onClick={scoreAnswer}

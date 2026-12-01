@@ -75,6 +75,7 @@ export default function ProfilePage() {
   const [profileDetails, setProfileDetails] = useState<ProfileDetails | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(true);
 
   useEffect(() => {
@@ -137,8 +138,9 @@ export default function ProfilePage() {
   const uploadAvatar = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file || !profileDetails) return;
+    setProfileError(null);
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 1000000) {
-      window.alert('Use a JPG, PNG, or WebP image smaller than 1 MB.');
+      setProfileError('Use a JPG, PNG, or WebP image smaller than 1 MB.');
       event.target.value = '';
       return;
     }
@@ -190,27 +192,30 @@ export default function ProfilePage() {
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 md:py-8 relative">
       <div className="absolute top-[-5%] right-[-5%] w-[400px] h-[400px] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)] gap-6 relative z-10">
-        <aside className="xl:sticky xl:top-6 self-start glass rounded-2xl border border-white/5 overflow-hidden bg-[#121317]">
-          <div className="p-6 text-center border-b border-white/5">
-            <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-orange-400 via-amber-400 to-emerald-400 p-1 shadow-[0_0_24px_rgba(245,158,11,0.2)]">
-              {profileDetails?.avatarUrl ? <img src={profileDetails.avatarUrl} alt={`${user.name}'s profile`} className="w-full h-full rounded-full object-cover bg-[#121317]" /> : <div className="w-full h-full rounded-full bg-[#121317] flex items-center justify-center"><span className="text-4xl font-black text-slate-100">{user.name.charAt(0).toUpperCase()}</span></div>}
+      <div className="grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)] gap-6 relative z-10">
+        <aside className="xl:sticky xl:top-20 self-start glass-panel rounded-2xl border border-white/[0.08] overflow-hidden">
+          <div className="p-6 text-center border-b border-white/[0.08]">
+            <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 p-1 shadow-[0_0_24px_rgba(99,102,241,0.25)]">
+              {profileDetails?.avatarUrl ? <img src={profileDetails.avatarUrl} alt={`${user.name}'s profile`} className="w-full h-full rounded-full object-cover bg-[#0b0d17]" /> : <div className="w-full h-full rounded-full bg-[#0b0d17] flex items-center justify-center"><span className="text-4xl font-black text-slate-100">{user.name.charAt(0).toUpperCase()}</span></div>}
             </div>
-            <h1 className="mt-4 text-xl font-extrabold text-white tracking-wide uppercase">{user.name}</h1>
-            <p className="mt-1 text-xs text-blue-400 font-semibold truncate">{user.email}</p>
-            <Link href="/problems"><button className="mt-5 w-full rounded-lg bg-white/[0.08] py-2.5 text-sm font-semibold text-orange-400 hover:bg-white/[0.12] transition">Solve a problem</button></Link>
-            <div className="mt-4 flex items-center justify-center gap-3 text-slate-500">
+            <h1 className="mt-4 font-display text-xl font-bold text-white tracking-tight">{user.name}</h1>
+            <p className="mt-1 text-xs text-indigo-300 font-medium truncate">{user.email}</p>
+            <Link href="/problems" className="mt-5 block w-full rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 py-2.5 text-sm font-semibold text-indigo-200 transition-colors">
+              Solve a problem
+            </Link>
+            <div className="mt-4 flex items-center justify-center gap-3 text-slate-400">
               {profileDetails?.githubUrl && <a href={profileDetails.githubUrl} target="_blank" rel="noreferrer" title="GitHub" className="text-xs font-bold hover:text-white">GH</a>}
-              {profileDetails?.linkedinUrl && <a href={profileDetails.linkedinUrl} target="_blank" rel="noreferrer" title="LinkedIn" className="text-xs font-bold hover:text-[#60a5fa]">in</a>}
-              {(profileDetails?.githubUrl || profileDetails?.linkedinUrl) && <Globe2 size={17} />}
-              <button onClick={() => setEditingProfile((current) => !current)} title="Edit profile links" className="hover:text-orange-400"><Pencil size={17} /></button>
+              {profileDetails?.linkedinUrl && <a href={profileDetails.linkedinUrl} target="_blank" rel="noreferrer" title="LinkedIn" className="text-xs font-bold hover:text-indigo-300">in</a>}
+              {(profileDetails?.githubUrl || profileDetails?.linkedinUrl) && <Globe2 size={16} />}
+              <button onClick={() => setEditingProfile((current) => !current)} title="Edit profile links" className="hover:text-indigo-300 cursor-pointer transition-colors"><Pencil size={16} /></button>
             </div>
-            {editingProfile && profileDetails && <div className="mt-4 pt-4 border-t border-white/5 text-left space-y-2">
-              <label className="block text-[11px] text-slate-400">Profile photo (JPG, PNG, or WebP; max 1 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} className="mt-1.5 block w-full text-xs text-slate-400 file:mr-3 file:rounded-md file:border-0 file:bg-orange-500/15 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-orange-300 hover:file:bg-orange-500/25" /></label>
-              <input value={profileDetails.avatarUrl?.startsWith('data:image/') ? '' : profileDetails.avatarUrl || ''} onChange={(event) => setProfileDetails({ ...profileDetails, avatarUrl: event.target.value })} placeholder="Or paste a photo URL" className="w-full rounded-md bg-black/20 border border-white/10 px-2.5 py-2 text-xs text-white outline-none" />
-              <input value={profileDetails.githubUrl || ''} onChange={(event) => setProfileDetails({ ...profileDetails, githubUrl: event.target.value })} placeholder="GitHub profile URL" className="w-full rounded-md bg-black/20 border border-white/10 px-2.5 py-2 text-xs text-white outline-none" />
-              <input value={profileDetails.linkedinUrl || ''} onChange={(event) => setProfileDetails({ ...profileDetails, linkedinUrl: event.target.value })} placeholder="LinkedIn profile URL" className="w-full rounded-md bg-black/20 border border-white/10 px-2.5 py-2 text-xs text-white outline-none" />
-              <button onClick={saveProfileDetails} disabled={savingProfile} className="w-full rounded-md bg-orange-500/15 py-2 text-xs font-bold text-orange-300 disabled:opacity-60">{savingProfile ? 'Saving…' : 'Save profile'}</button>
+            {editingProfile && profileDetails && <div className="mt-4 pt-4 border-t border-white/[0.08] text-left space-y-2.5">
+              {profileError && <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">{profileError}</p>}
+              <label className="block text-[11px] text-slate-400">Profile photo (JPG, PNG, or WebP; max 1 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} className="mt-1.5 block w-full text-xs text-slate-400 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-500/20 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-200 hover:file:bg-indigo-500/30" /></label>
+              <input value={profileDetails.avatarUrl?.startsWith('data:image/') ? '' : profileDetails.avatarUrl || ''} onChange={(event) => setProfileDetails({ ...profileDetails, avatarUrl: event.target.value })} placeholder="Or paste a photo URL" className="w-full rounded-lg bg-[#070911] border border-white/10 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500" />
+              <input value={profileDetails.githubUrl || ''} onChange={(event) => setProfileDetails({ ...profileDetails, githubUrl: event.target.value })} placeholder="GitHub profile URL" className="w-full rounded-lg bg-[#070911] border border-white/10 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500" />
+              <input value={profileDetails.linkedinUrl || ''} onChange={(event) => setProfileDetails({ ...profileDetails, linkedinUrl: event.target.value })} placeholder="LinkedIn profile URL" className="w-full rounded-lg bg-[#070911] border border-white/10 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500" />
+              <button onClick={saveProfileDetails} disabled={savingProfile} className="w-full btn-primary py-2 text-xs font-semibold disabled:opacity-60">{savingProfile ? 'Saving…' : 'Save profile'}</button>
             </div>}
           </div>
           <div className="p-3"><PlatformTracker /></div>
@@ -222,40 +227,40 @@ export default function ProfilePage() {
         variants={containerVariants} initial="hidden" animate="show"
         className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5"
       >
-        <motion.div variants={itemVariants} className="glass rounded-xl p-5 border border-white/5 bg-[#16171b]">
+        <motion.div variants={itemVariants} className="glass-panel rounded-2xl p-5 border border-white/[0.08]">
           <div className="flex items-center justify-between pointer-events-none mb-4">
             <span className="text-emerald-400 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
               <CheckCircle2 size={16} /> Solved
             </span>
             <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
-              <Trophy size={14} className="text-emerald-500" />
+              <Trophy size={14} className="text-emerald-400" />
             </div>
           </div>
-          <div className="text-5xl font-black text-white">{stats.solved}</div>
+          <div className="text-4xl sm:text-5xl font-black text-white">{stats.solved}</div>
         </motion.div>
 
-        <motion.div variants={itemVariants} className="glass rounded-xl p-5 border border-white/5 bg-[#16171b]">
+        <motion.div variants={itemVariants} className="glass-panel rounded-2xl p-5 border border-white/[0.08]">
           <div className="flex items-center justify-between pointer-events-none mb-4">
-            <span className="text-blue-400 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
+            <span className="text-indigo-400 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
               <CircleDashed size={16} /> Attempted
             </span>
-            <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
-              <Activity size={14} className="text-blue-500" />
+            <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center">
+              <Activity size={14} className="text-indigo-400" />
             </div>
           </div>
-          <div className="text-5xl font-black text-white">{stats.attempted}</div>
+          <div className="text-4xl sm:text-5xl font-black text-white">{stats.attempted}</div>
         </motion.div>
 
-        <motion.div variants={itemVariants} className="glass rounded-xl p-5 border border-white/5 bg-[#16171b]">
+        <motion.div variants={itemVariants} className="glass-panel rounded-2xl p-5 border border-white/[0.08]">
           <div className="flex items-center justify-between pointer-events-none mb-4">
             <span className="text-amber-400 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
               <RotateCcw size={16} /> Revisit
             </span>
             <div className="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center">
-              <Code2 size={14} className="text-amber-500" />
+              <Code2 size={14} className="text-amber-400" />
             </div>
           </div>
-          <div className="text-5xl font-black text-white">{stats.revisit}</div>
+          <div className="text-4xl sm:text-5xl font-black text-white">{stats.revisit}</div>
         </motion.div>
       </motion.div>
 
@@ -264,13 +269,13 @@ export default function ProfilePage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="glass rounded-xl overflow-hidden border border-white/5 bg-[#16171b]"
+          className="glass-panel rounded-2xl overflow-hidden border border-white/[0.08]"
         >
-          <div className="px-6 py-5 border-b border-white/5 bg-white/[0.02] flex items-center justify-between">
-            <h2 className="font-bold text-white tracking-wide text-lg flex items-center gap-2">
+          <div className="px-6 py-4 border-b border-white/[0.08] bg-white/[0.02] flex items-center justify-between">
+            <h2 className="font-bold text-white tracking-wide text-base flex items-center gap-2">
               <Activity size={18} className="text-indigo-400" /> Activity Heatmap
             </h2>
-            <div className="text-xs uppercase tracking-[0.22em] text-slate-500 font-bold">
+            <div className="text-xs uppercase tracking-[0.18em] text-slate-500 font-bold">
               Daily solves
             </div>
           </div>
@@ -283,13 +288,13 @@ export default function ProfilePage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15 }}
-          className="glass rounded-xl overflow-hidden border border-white/5 bg-[#16171b]"
+          className="glass-panel rounded-2xl overflow-hidden border border-white/[0.08]"
         >
-          <div className="px-6 py-5 border-b border-white/5 bg-white/[0.02] flex items-center justify-between">
-            <h2 className="font-bold text-white tracking-wide text-lg flex items-center gap-2">
+          <div className="px-6 py-4 border-b border-white/[0.08] bg-white/[0.02] flex items-center justify-between">
+            <h2 className="font-bold text-white tracking-wide text-base flex items-center gap-2">
               <Sparkles size={18} className="text-amber-400" /> Badge Gallery
             </h2>
-            <div className="text-xs uppercase tracking-[0.22em] text-slate-500 font-bold">
+            <div className="text-xs uppercase tracking-[0.18em] text-slate-500 font-bold">
               {badges.length} unlocked
             </div>
           </div>
@@ -303,13 +308,13 @@ export default function ProfilePage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
-        className="glass rounded-xl overflow-hidden border border-white/5 bg-[#16171b] mb-5"
+        className="glass-panel rounded-2xl overflow-hidden border border-white/[0.08] mb-5"
       >
-        <div className="px-6 py-5 border-b border-white/5 bg-white/[0.02] flex items-center justify-between">
-          <h2 className="font-bold text-white tracking-wide text-lg flex items-center gap-2">
-            <Trophy size={18} className="text-fuchsia-400" /> Topic Mastery
+        <div className="px-6 py-4 border-b border-white/[0.08] bg-white/[0.02] flex items-center justify-between">
+          <h2 className="font-bold text-white tracking-wide text-base flex items-center gap-2">
+            <Trophy size={18} className="text-violet-400" /> Topic Mastery
           </h2>
-          <div className="text-xs uppercase tracking-[0.22em] text-slate-500 font-bold">Weighted radar</div>
+          <div className="text-xs uppercase tracking-[0.18em] text-slate-500 font-bold">Weighted radar</div>
         </div>
         <div className="p-5 md:p-6">
           <TopicRadarChart data={topicStats} />

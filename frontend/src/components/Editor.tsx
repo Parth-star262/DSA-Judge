@@ -1,15 +1,10 @@
 'use client';
 import dynamic from 'next/dynamic';
 
-// 🔑 Lazy load: Monaco only loads when this component mounts (problem page only)
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div style={{
-      height: '100%', background: '#1e1e2e',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      color: 'var(--text-muted)', fontSize: 14,
-    }}>
+    <div className="h-full bg-[#090b13] flex items-center justify-center text-slate-400 text-sm">
       Loading editor...
     </div>
   ),
@@ -22,32 +17,44 @@ interface EditorProps {
   onLanguageChange: (lang: string) => void;
 }
 
+const LANGUAGES = [
+  { id: 'cpp', label: 'C++17' },
+  { id: 'java', label: 'Java' },
+  { id: 'python', label: 'Python' },
+  { id: 'javascript', label: 'JavaScript' },
+];
+
 export default function Editor({ code, language, onCodeChange, onLanguageChange }: EditorProps) {
-  const languages = ['cpp', 'java', 'python', 'javascript'];
-
-  const handleLangChange = (lang: string) => {
-    onLanguageChange(lang);
-  };
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
-      {/* Language selector */}
-      <div style={{ display: 'flex', gap: 6, padding: '10px 12px', borderBottom: '1px solid var(--border)', background: 'var(--surface-2)' }}>
-        {languages.map(lang => (
-          <button key={lang} onClick={() => handleLangChange(lang)} style={{
-            background: language === lang ? '#6c63ff' : 'transparent',
-            color: language === lang ? '#fff' : 'var(--text-muted)',
-            border: language === lang ? 'none' : '1px solid var(--border)',
-            borderRadius: 6, padding: '4px 14px', fontSize: 13, fontWeight: 600,
-            cursor: 'pointer', transition: 'all 0.2s', fontFamily: 'inherit',
-          }}>
-            {lang === 'cpp' ? 'C++' : lang === 'javascript' ? 'JS' : lang.charAt(0).toUpperCase() + lang.slice(1)}
-          </button>
-        ))}
+    <div className="flex flex-col h-full min-w-0 bg-[#090b13]">
+      {/* Language selector bar */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.08] bg-[#0c0f1b]">
+        <div className="flex items-center gap-1.5">
+          {LANGUAGES.map((lang) => {
+            const active = language === lang.id;
+            return (
+              <button
+                key={lang.id}
+                type="button"
+                onClick={() => onLanguageChange(lang.id)}
+                className={`px-3 py-1 rounded-md text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-indigo-500/20 text-indigo-200 border border-indigo-500/40'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] border border-transparent'
+                }`}
+              >
+                {lang.label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
+          Monaco IDE
+        </span>
       </div>
 
       {/* Monaco Editor */}
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      <div className="flex-1 min-h-0 min-w-0">
         <MonacoEditor
           height="100%"
           language={language === 'cpp' ? 'cpp' : language}
@@ -63,7 +70,7 @@ export default function Editor({ code, language, onCodeChange, onLanguageChange 
             wordWrap: 'on',
             tabSize: 4,
             automaticLayout: true,
-            padding: { top: 12 },
+            padding: { top: 14 },
           }}
         />
       </div>

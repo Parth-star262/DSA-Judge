@@ -70,9 +70,9 @@ export default function PlatformTracker() {
   };
 
   return (
-    <section className="glass rounded-2xl overflow-hidden border border-white/5 bg-[#121317]">
-      <div className="px-5 py-4 border-b border-white/5 flex items-center justify-between gap-4">
-        <div className="min-w-0"><h2 className="font-bold text-slate-100 tracking-wide text-base flex items-center gap-2"><Link2 size={17} className="text-orange-400" /> Problem Solving Stats</h2><p className="text-xs text-slate-500 mt-1">All your coding profiles, together.</p></div>
+    <section className="glass-panel rounded-2xl overflow-hidden border border-white/[0.08]">
+      <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-4">
+        <div className="min-w-0"><h2 className="font-bold text-slate-100 tracking-wide text-base flex items-center gap-2"><Link2 size={17} className="text-indigo-400" /> Problem Solving Stats</h2><p className="text-xs text-slate-400 mt-1">All your coding profiles, together.</p></div>
         <div className="text-right shrink-0"><div className="text-2xl leading-none font-black text-white">{totalSolved}</div><div className="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-500 font-bold">Total solved</div></div>
       </div>
       <div className="p-4 sm:p-5">
@@ -93,7 +93,7 @@ export default function PlatformTracker() {
           <label className="text-xs text-slate-400">Public username<input value={username} onChange={(event) => setUsername(event.target.value)} required maxLength={100} placeholder={platform === 'LEETCODE' ? 'e.g. ROCKSTAR_PARTH' : 'Your handle'} className="mt-1.5 w-full rounded-lg bg-slate-900 border border-white/10 px-3 py-2 text-sm text-white outline-none" /></label>
           {isAutoSyncPlatform(platform) ? <p className="text-xs text-emerald-400 pb-2">Your public solved total is fetched automatically after you save.</p> : <label className="text-xs text-slate-400">Solved count<input type="number" min="0" value={solvedCount} onChange={(event) => setSolvedCount(event.target.value)} required placeholder="0" className="mt-1.5 w-full rounded-lg bg-slate-900 border border-white/10 px-3 py-2 text-sm text-white outline-none" /></label>}
           <div className="sm:col-span-3 flex gap-3"><button disabled={saving || refreshing !== null} className="btn-primary px-4 py-2 text-sm disabled:opacity-60">{saving ? 'Saving…' : 'Save platform'}</button><button type="button" onClick={() => setIsAdding(false)} className="text-sm text-slate-400 hover:text-white">Cancel</button></div>
-        </form> : accounts.length < platformList.length && <button onClick={() => { setPlatform(platformList.find((item) => !accounts.some((account) => account.platform === item)) || 'LEETCODE'); setIsAdding(true); }} className="mt-4 w-full rounded-lg bg-white/[0.07] py-2.5 text-sm font-semibold text-orange-400 hover:bg-white/[0.11] flex items-center justify-center gap-2"><Plus size={16} /> Add Platform <ChevronDown size={15} className="-rotate-90" /></button>}
+        </form> : accounts.length < platformList.length && <button onClick={() => { setPlatform(platformList.find((item) => !accounts.some((account) => account.platform === item)) || 'LEETCODE'); setIsAdding(true); }} className="mt-4 w-full rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/25 py-2.5 text-sm font-semibold text-indigo-200 flex items-center justify-center gap-2 cursor-pointer transition-colors"><Plus size={16} /> Add Platform <ChevronDown size={15} className="-rotate-90" /></button>}
       </div>
     </section>
   );
