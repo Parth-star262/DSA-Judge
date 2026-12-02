@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const prisma = require('../services/prisma');
+const { buildDailySolveActivity } = require('../services/activity');
 const { auth, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -761,7 +762,7 @@ router.get('/analytics/dashboard', auth, async (req, res) => {
   }
 });
 
-// GET /api/users/:userId/activity — daily submission heatmap across the user journey
+// GET /api/users/:userId/activity — daily accepted-problem heatmap
 router.get('/users/:userId/activity', async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.params.userId }, select: { id: true } });
@@ -774,21 +775,12 @@ router.get('/users/:userId/activity', async (req, res) => {
       where: {
         userId: req.params.userId,
         submittedAt: { gte: oneYearAgo },
+        verdict: 'ACCEPTED',
       },
-      select: { submittedAt: true, verdict: true, score: true },
+      select: { submittedAt: true, verdict: true, problemId: true },
     });
 
-    const dailyCounts = {};
-    for (const sub of submissions) {
-      const dateStr = sub.submittedAt.toISOString().slice(0, 10);
-      dailyCounts[dateStr] = (dailyCounts[dateStr] || 0) + 1;
-    }
-
-    const activity = Object.entries(dailyCounts)
-      .map(([date, count]) => ({ date, count: Number(count) }))
-      .sort((a, b) => a.date.localeCompare(b.date));
-
-    res.json(activity);
+    res.json(buildDailySolveActivity(submissions));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

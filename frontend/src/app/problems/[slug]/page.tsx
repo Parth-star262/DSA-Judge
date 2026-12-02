@@ -127,12 +127,23 @@ interface SubmissionResult {
 }
 
 const DIVIDER_STORAGE_KEY = 'dsa-judge-problem-left-width';
+const TERMINAL_VERDICTS = new Set([
+  'ACCEPTED',
+  'PARTIAL',
+  'WRONG_ANSWER',
+  'TLE',
+  'MEMORY_LIMIT_EXCEEDED',
+  'RUNTIME_ERROR',
+  'COMPILATION_ERROR',
+  'INTERNAL_ERROR',
+]);
 
 export default function ProblemPage() {
   const params = useParams();
   const router = useRouter();
   const slug = params.slug as string;
   const { user, isEnrolled, enroll } = useAuth();
+  const userId = user?.id;
 
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -297,9 +308,9 @@ export default function ProblemPage() {
       setSubmitResult(null);
     } catch (error: unknown) {
       if (axios.isAxiosError(error)) {
-        setRunResult({ verdict: 'RUNTIME_ERROR', score: 0, passedCases: 0, totalCases: 0, stderr: error.response?.data?.error || error.message });
+        setRunResult({ verdict: 'INTERNAL_ERROR', score: 0, passedCases: 0, totalCases: 0, stderr: error.response?.data?.error || error.message });
       } else {
-        setRunResult({ verdict: 'RUNTIME_ERROR', score: 0, passedCases: 0, totalCases: 0, stderr: 'Run failed' });
+        setRunResult({ verdict: 'INTERNAL_ERROR', score: 0, passedCases: 0, totalCases: 0, stderr: 'Run failed' });
       }
     } finally {
       setRunLoading(false);
@@ -308,13 +319,13 @@ export default function ProblemPage() {
 
   // SSE is the primary delivery mechanism; this bounded poll is only a fallback
   // for environments that block streaming connections.
-  const fallbackPollSubmissionResult = async (submissionId: string) => {
-    const maxWaitMs = 5 * 60 * 1000;
+  const fallbackPollSubmissionResult = useCallback(async (submissionId: string) => {
+    const maxWaitMs = 12 * 60 * 1000;
     const startedAt = Date.now();
 
     while (Date.now() - startedAt < maxWaitMs) {
       const res = await api.get(`/submissions/${submissionId}`);
-      if (res.data?.verdict && res.data.verdict !== 'PENDING') {
+      if (TERMINAL_VERDICTS.has(res.data?.verdict)) {
         return {
           verdict: res.data.verdict,
           score: res.data.score ?? 0,
@@ -322,15 +333,16 @@ export default function ProblemPage() {
           totalCases: res.data.totalCases ?? 0,
           executionTime: res.data.executionTime ?? 0,
           complexityEstimate: res.data.complexityEstimate ?? undefined,
+          stderr: res.data.errorMessage ?? undefined,
         } satisfies SubmissionResult;
       }
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
 
     throw new Error('Judging is taking too long. Please check submission history shortly.');
-  };
+  }, []);
 
-  const waitForSubmissionResult = async (submissionId: string, token: string) => {
+  const waitForSubmissionResult = useCallback(async (submissionId: string, token: string) => {
     try {
       return await new Promise<SubmissionResult>((resolve, reject) => {
         const cleanup = streamSubmission(submissionId, token, (event) => {
@@ -351,6 +363,7 @@ export default function ProblemPage() {
               optimalComplexity: result.optimalComplexity,
               spaceComplexityEstimate: result.spaceComplexityEstimate,
               optimalSpaceComplexity: result.optimalSpaceComplexity,
+              stderr: result.errorMessage || result.stderr || result.firstFailedCase?.stderr,
               firstFailedCase: result.firstFailedCase,
             });
             cleanup();
@@ -366,7 +379,54 @@ export default function ProblemPage() {
     } catch {
       return fallbackPollSubmissionResult(submissionId);
     }
-  };
+  }, [fallbackPollSubmissionResult]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const storageKey = `dsa-judge-active-submission:${userId}:${slug}`;
+    const submissionId = window.localStorage.getItem(storageKey);
+    const token = window.localStorage.getItem('token');
+    if (!submissionId || !token) return;
+
+    let active = true;
+    const restoreSubmission = async () => {
+      setSubmitLoading(true);
+      setWorkspaceNotice(null);
+      try {
+        const current = await api.get(`/submissions/${submissionId}`);
+        if (!active) return;
+
+        if (TERMINAL_VERDICTS.has(current.data?.verdict)) {
+          setSubmitResult({ ...current.data, stderr: current.data.errorMessage || undefined });
+          setStreamStatus('complete');
+          window.localStorage.removeItem(storageKey);
+          return;
+        }
+
+        setStreamStatus(
+          ['COMPILING', 'RUNNING'].includes(current.data?.verdict) ? 'judging' : 'queued'
+        );
+        const result = await waitForSubmissionResult(submissionId, token);
+        if (!active) return;
+        setSubmitResult(result);
+        setStreamStatus('complete');
+        window.localStorage.removeItem(storageKey);
+      } catch (error) {
+        if (!active) return;
+        setStreamStatus(null);
+        setWorkspaceNotice(
+          error instanceof Error ? error.message : 'Unable to restore submission status.'
+        );
+      } finally {
+        if (active) setSubmitLoading(false);
+      }
+    };
+
+    void restoreSubmission();
+    return () => {
+      active = false;
+    };
+  }, [slug, userId, waitForSubmissionResult]);
 
   async function handleSubmit() {
     if (!user) {
@@ -396,36 +456,22 @@ export default function ProblemPage() {
         throw new Error('Submission did not return an id');
       }
 
-      setStreamStatus('judging');
+      window.localStorage.setItem(
+        `dsa-judge-active-submission:${user.id}:${slug}`,
+        submissionId
+      );
+      setStreamStatus('queued');
       const finalResult = await waitForSubmissionResult(submissionId, token);
       setSubmitResult(finalResult);
       setStreamStatus('complete');
+      window.localStorage.removeItem(
+        `dsa-judge-active-submission:${user.id}:${slug}`
+      );
     } catch (error: unknown) {
-      if (axios.isAxiosError(error)) {
-        setSubmitResult({
-          verdict: 'RUNTIME_ERROR',
-          score: 0,
-          passedCases: 0,
-          totalCases: 0,
-          stderr: error.response?.data?.error || error.message,
-        });
-      } else if (error instanceof Error) {
-        setSubmitResult({
-          verdict: 'RUNTIME_ERROR',
-          score: 0,
-          passedCases: 0,
-          totalCases: 0,
-          stderr: error.message,
-        });
-      } else {
-        setSubmitResult({
-          verdict: 'RUNTIME_ERROR',
-          score: 0,
-          passedCases: 0,
-          totalCases: 0,
-          stderr: 'Submit failed',
-        });
-      }
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.error || error.message
+        : error instanceof Error ? error.message : 'Submit failed';
+      setWorkspaceNotice(message);
       setStreamStatus(null);
     } finally {
       setSubmitLoading(false);

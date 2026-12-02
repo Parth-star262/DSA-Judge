@@ -1,13 +1,14 @@
+const crypto = require('crypto');
 const express = require('express');
 const prisma = require('../services/prisma');
 const { auth } = require('../middleware/auth');
-const { executeCode } = require('../services/judge0');
+const { compileCode, executeCode, LANGUAGE_CONFIG } = require('../services/jdoodle');
 const { buildExecutableCode, compareOutput } = require('../services/codeHarness');
 const { estimateSpaceComplexity, getOptimalSpaceComplexity } = require('../services/spaceComplexity');
-const { judgeSubmission } = require('../services/submissionJudge');
 const { getQueue, getQueueEvents } = require('../workers/judgeWorker');
 const { submissionLimiter } = require('../middleware/security');
 const { getSubmissionResult } = require('../services/redis');
+const { expireStaleSubmission } = require('../services/submissionTimeout');
 
 const router = express.Router();
 
@@ -20,6 +21,9 @@ router.post('/', auth, submissionLimiter, async (req, res) => {
 
     if (!problemSlug || !code || !language)
       return res.status(400).json({ error: 'problemSlug, code, language required' });
+    if (!LANGUAGE_CONFIG[language]) {
+      return res.status(400).json({ error: `Unsupported language: ${language}` });
+    }
 
     const problem = await prisma.problem.findUnique({
       where: { slug: problemSlug },
@@ -46,6 +50,8 @@ router.post('/', auth, submissionLimiter, async (req, res) => {
       {
         submissionId: submission.id,
         userId: req.user.id,
+        problemId: problem.id,
+        testCaseIds: problem.testCases.map(({ id }) => id),
         problemSlug,
         code,
         language,
@@ -54,22 +60,39 @@ router.post('/', auth, submissionLimiter, async (req, res) => {
     );
 
     req.log.info({ submissionId: submission.id }, '[Submit] Enqueued for judging');
-    res.status(202).json({ submissionId: submission.id, verdict: 'PENDING' });
+    res.status(202).json({ submissionId: submission.id, status: 'QUEUED', verdict: 'PENDING' });
   } catch (err) {
     if (submission) {
-      await prisma.submission.update({
-        where: { id: submission.id },
-        data: { verdict: 'RUNTIME_ERROR' },
-      }).catch(() => {});
+      try {
+        await prisma.submission.update({
+          where: { id: submission.id },
+          data: { verdict: 'INTERNAL_ERROR', errorMessage: err.message },
+        });
+      } catch (updateError) {
+        req.log.error(
+          { submissionId: submission.id, err: updateError.message },
+          '[Submit] Could not persist enqueue failure'
+        );
+      }
     }
-    req.log.error({ err: err.message }, '[Submit] Failed to enqueue');
-    res.status(500).json({ error: err.message });
+    req.log.error({ submissionId: submission?.id, err: err.message }, '[Submit] Failed to enqueue');
+    res.status(submission ? 503 : 500).json({
+      submissionId: submission?.id,
+      verdict: submission ? 'INTERNAL_ERROR' : undefined,
+      error: err.message,
+    });
   }
 });
 
 // GET /api/submissions/:id/stream — SSE: streams live verdict updates
 router.get('/:id/stream', auth, async (req, res) => {
   const submissionId = req.params.id;
+  try {
+    await expireStaleSubmission(submissionId);
+  } catch (err) {
+    req.log.error({ submissionId, err: err.message }, '[Submit] Could not check submission timeout');
+    return res.status(503).json({ error: 'Unable to check submission status' });
+  }
   const cachedResult = await getSubmissionResult(submissionId);
   if (cachedResult) {
     if (cachedResult.userId !== req.user.id && req.user.role !== 'ADMIN') {
@@ -91,7 +114,16 @@ router.get('/:id/stream', auth, async (req, res) => {
   }
 
   // If already terminal, return immediately. RUNNING is still streamable.
-  const terminalVerdicts = ['ACCEPTED', 'WRONG_ANSWER', 'TIME_LIMIT_EXCEEDED', 'MEMORY_LIMIT_EXCEEDED', 'RUNTIME_ERROR', 'COMPILATION_ERROR'];
+  const terminalVerdicts = [
+    'ACCEPTED',
+    'PARTIAL',
+    'WRONG_ANSWER',
+    'TLE',
+    'MEMORY_LIMIT_EXCEEDED',
+    'RUNTIME_ERROR',
+    'COMPILATION_ERROR',
+    'INTERNAL_ERROR',
+  ];
   if (terminalVerdicts.includes(submission.verdict)) {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -107,25 +139,41 @@ router.get('/:id/stream', auth, async (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
 
   const send = (data) => {
-    if (!res.writableEnded) {
+    if (!res.writableEnded && !res.destroyed) {
       res.write(`data: ${JSON.stringify(data)}\n\n`);
     }
   };
 
   // Heartbeat every 5s to keep connection alive
   const heartbeat = setInterval(() => send({ type: 'heartbeat' }), 5000);
+  let timeout;
 
   const queueEvents = getQueueEvents();
 
   const onCompleted = async ({ jobId, returnvalue }) => {
     if (jobId !== submissionId) return;
+    let result;
     try {
-      const result = typeof returnvalue === 'string' ? JSON.parse(returnvalue) : returnvalue;
+      result = typeof returnvalue === 'string' ? JSON.parse(returnvalue) : returnvalue;
+    } catch (parseError) {
+      req.log.warn({ submissionId, err: parseError.message }, '[Submit] Invalid queue result; reading database result');
+    }
+
+    if (!result) {
+      try {
+        result = await prisma.submission.findUnique({ where: { id: submissionId } });
+      } catch (err) {
+        req.log.error({ submissionId, err: err.message }, '[Submit] Could not load completed result');
+        send({ type: 'error', error: 'Unable to load the completed submission result' });
+        cleanup();
+        return;
+      }
+    }
+
+    if (!result) {
+      send({ type: 'error', error: 'Completed submission result was not found' });
+    } else {
       send({ type: 'complete', result });
-    } catch {
-      // Fetch from DB as fallback
-      const updated = await prisma.submission.findUnique({ where: { id: submissionId } });
-      send({ type: 'complete', result: updated });
     }
     cleanup();
   };
@@ -140,24 +188,51 @@ router.get('/:id/stream', auth, async (req, res) => {
     if (jobId === submissionId) send({ type: 'judging', submissionId });
   };
 
+  const onProgress = ({ jobId, data }) => {
+    if (jobId !== submissionId) return;
+    send({
+      type: data?.stage === 'PENDING' ? 'queued' : 'judging',
+      submissionId,
+    });
+  };
+
   const cleanup = () => {
     clearInterval(heartbeat);
+    clearTimeout(timeout);
     queueEvents.off('completed', onCompleted);
     queueEvents.off('failed', onFailed);
     queueEvents.off('active', onActive);
+    queueEvents.off('progress', onProgress);
     if (!res.writableEnded) res.end();
   };
 
   queueEvents.on('completed', onCompleted);
   queueEvents.on('failed', onFailed);
   queueEvents.on('active', onActive);
-  req.on('close', cleanup);
+  queueEvents.on('progress', onProgress);
+  res.on('close', cleanup);
 
-  // Send initial status
-  send({ type: submission.verdict === 'RUNNING' ? 'judging' : 'queued', submissionId });
+  // Recheck after subscribing so a completion between the initial read and
+  // listener registration cannot leave this stream waiting for a lost event.
+  const latestSubmission = await prisma.submission.findUnique({ where: { id: submissionId } });
+  if (!latestSubmission) {
+    send({ type: 'error', error: 'Submission not found' });
+    cleanup();
+    return;
+  }
+  if (terminalVerdicts.includes(latestSubmission.verdict)) {
+    send({ type: 'complete', result: latestSubmission });
+    cleanup();
+    return;
+  }
+
+  send({
+    type: ['COMPILING', 'RUNNING'].includes(latestSubmission.verdict) ? 'judging' : 'queued',
+    submissionId,
+  });
 
   // Timeout after 3 minutes (safety net)
-  setTimeout(() => {
+  timeout = setTimeout(() => {
     send({ type: 'timeout', message: 'Judging is taking too long. Please check back later.' });
     cleanup();
   }, 3 * 60 * 1000);
@@ -170,15 +245,27 @@ router.post('/run', auth, submissionLimiter, async (req, res) => {
     if (!problemSlug || !code || !language) {
       return res.status(400).json({ error: 'problemSlug, code, language required' });
     }
+    if (!LANGUAGE_CONFIG[language]) {
+      return res.status(400).json({ error: `Unsupported language: ${language}` });
+    }
 
     const problem = await prisma.problem.findUnique({ where: { slug: problemSlug } });
     if (!problem) return res.status(404).json({ error: 'Problem not found' });
 
-    const executableCode = buildExecutableCode({ slug: problem.slug, judgeConfig: problem.judgeConfig }, language, code);
+    const completionMarker = `__DSA_JUDGE_COMPLETE_${crypto.randomBytes(16).toString('hex')}__`;
+    const executableCode = buildExecutableCode(
+      { slug: problem.slug, judgeConfig: problem.judgeConfig },
+      language,
+      code,
+      completionMarker
+    );
 
     req.log.info({ problemSlug: problem.slug, language }, '[Run] Executing custom input');
 
-    const judgeResult = await executeCode(executableCode, language, input || '');
+    const compilation = await compileCode(executableCode, language);
+    const judgeResult = compilation.statusId === 6
+      ? compilation
+      : await executeCode(executableCode, language, input || '', { completionMarker });
     const spaceComplexityEstimate = estimateSpaceComplexity(problem.slug, language, code);
     const optimalSpaceComplexity = getOptimalSpaceComplexity(problem.slug);
     const statusId = judgeResult.statusId;
@@ -189,8 +276,20 @@ router.post('/run', auth, submissionLimiter, async (req, res) => {
     let totalCases = 0;
     let score = 0;
 
-    if (statusId === 5) {
+    if (statusId === 6) {
+      verdict = 'COMPILATION_ERROR';
+    } else if (statusId === 5) {
       verdict = 'TLE';
+    } else if (
+      [judgeResult.statusDesc, judgeResult.message, judgeResult.stderr]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes('memory limit exceeded')
+    ) {
+      verdict = 'MEMORY_LIMIT_EXCEEDED';
+    } else if (statusId === 13 || (judgeResult.statusDesc || '').toLowerCase().includes('internal error')) {
+      verdict = 'INTERNAL_ERROR';
     } else if (statusId >= 6) {
       verdict = 'RUNTIME_ERROR';
     } else if (typeof expectedOutput === 'string') {
@@ -220,7 +319,10 @@ router.post('/run', auth, submissionLimiter, async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err: err.message }, '[Run] Failed');
-    res.status(500).json({ error: err.message });
+    res.status(err.statusCode || 503).json({
+      error: err.message,
+      code: err.code || 'JDOODLE_UNAVAILABLE',
+    });
   }
 });
 
@@ -242,6 +344,7 @@ router.get('/user/history', auth, async (req, res) => {
 // GET /api/submissions/:id — poll result (fallback if SSE not used)
 router.get('/:id', auth, async (req, res) => {
   try {
+    await expireStaleSubmission(req.params.id);
     const cachedResult = await getSubmissionResult(req.params.id);
     if (cachedResult) {
       if (cachedResult.userId !== req.user.id && req.user.role !== 'ADMIN') {

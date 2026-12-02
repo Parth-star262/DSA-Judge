@@ -9,6 +9,7 @@ export interface VerdictResult {
   passedCases: number;
   totalCases: number;
   executionTime?: number;
+  stderr?: string;
   complexityEstimate?: string;
   optimalComplexity?: string;
   complexityMatch?: boolean;
@@ -40,7 +41,10 @@ const VERDICT_CONFIG: Record<string, { icon: React.ReactNode; label: string; col
   PARTIAL:       { icon: <Zap size={22} />, label: 'Partial Credit', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
   WRONG_ANSWER:  { icon: <XCircle size={22} />, label: 'Wrong Answer', color: '#ef4444', bg: 'rgba(239,68,68,0.1)' },
   TLE:           { icon: <Clock size={22} />, label: 'Time Limit Exceeded', color: '#f97316', bg: 'rgba(249,115,22,0.1)' },
+  MEMORY_LIMIT_EXCEEDED: { icon: <AlertTriangle size={22} />, label: 'Memory Limit Exceeded', color: '#f97316', bg: 'rgba(249,115,22,0.1)' },
   RUNTIME_ERROR: { icon: <AlertTriangle size={22} />, label: 'Runtime Error', color: '#a855f7', bg: 'rgba(168,85,247,0.1)' },
+  COMPILATION_ERROR: { icon: <AlertTriangle size={22} />, label: 'Compilation Error', color: '#f97316', bg: 'rgba(249,115,22,0.1)' },
+  INTERNAL_ERROR: { icon: <AlertTriangle size={22} />, label: 'Judge Error', color: '#ef4444', bg: 'rgba(239,68,68,0.1)' },
 };
 
 function ComplexityExplainer({ complexity, problemSlug, code, language, token }: {
@@ -230,6 +234,17 @@ export default function VerdictPanel({ result, loading, streamStatus, problemSlu
           </div>
         )}
       </div>
+
+      {result.stderr && !result.firstFailedCase && (
+        <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '12px 16px' }}>
+          <div style={{ fontSize: 11, color: '#ef4444', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
+            Judge details
+          </div>
+          <pre style={{ margin: 0, fontFamily: "'JetBrains Mono', monospace", fontSize: 13, color: '#fca5a5', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+            {result.stderr}
+          </pre>
+        </div>
+      )}
 
       {/* Stats row */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

@@ -33,11 +33,13 @@ services:
       DATABASE_URL: postgresql://dsajudge:dsajudge@postgres:5432/dsajudge
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
-      JUDGE0_API_KEY: ${JUDGE0_API_KEY:-}
-      JUDGE0_URL: ${JUDGE0_URL:-https://judge0-ce.p.rapidapi.com}
+      JDOODLE_CLIENT_ID: ${JDOODLE_CLIENT_ID:-}
+      JDOODLE_CLIENT_SECRET: ${JDOODLE_CLIENT_SECRET:-}
+      JDOODLE_DAILY_CREDIT_LIMIT: ${JDOODLE_DAILY_CREDIT_LIMIT:-20}
+      NODE_ENV: development
       PORT: 5001
       ENABLE_WORKER: "false"
-    command: sh -c "npx prisma db push --accept-data-loss && node prisma/seed.js && node src/index.js"
+    command: sh -c "npx prisma db push && node prisma/seed.js && node src/index.js"
     ports:
       - "5002:5001"
     depends_on:
@@ -59,8 +61,11 @@ services:
       DATABASE_URL: postgresql://dsajudge:dsajudge@postgres:5432/dsajudge
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
-      JUDGE0_API_KEY: ${JUDGE0_API_KEY:-}
-      JUDGE0_URL: ${JUDGE0_URL:-https://judge0-ce.p.rapidapi.com}
+      JDOODLE_CLIENT_ID: ${JDOODLE_CLIENT_ID:-}
+      JDOODLE_CLIENT_SECRET: ${JDOODLE_CLIENT_SECRET:-}
+      JDOODLE_DAILY_CREDIT_LIMIT: ${JDOODLE_DAILY_CREDIT_LIMIT:-20}
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-1}
+      NODE_ENV: development
       ENABLE_WORKER: "true"
     command: node src/worker.js
     depends_on:

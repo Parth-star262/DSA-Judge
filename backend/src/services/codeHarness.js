@@ -278,9 +278,9 @@ const buildJavaScriptHarness = (problemSlug, userCode) => {
 
 (function driver() {
   const fs = require('fs');
-  const lines = fs.readFileSync(0, 'utf8').trim().split(/\r?\n/);
+  const lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);
   if (lines.length < 2) return;
-  const nums = lines[0].trim() ? lines[0].trim().split(/\s+/).map(Number) : [];
+  const nums = lines[0].trim() ? lines[0].trim().split(/\\s+/).map(Number) : [];
   const target = Number(lines[1].trim());
   const ans = twoSum(nums, target);
   if (Array.isArray(ans) && ans.length >= 2) {
@@ -294,12 +294,12 @@ const buildJavaScriptHarness = (problemSlug, userCode) => {
 
 (function driver() {
   const fs = require('fs');
-  const lines = fs.readFileSync(0, 'utf8').trim().split(/\r?\n/);
+  const lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);
   if (lines.length < 2) return;
-  const first = lines[0].trim().split(/\s+/).map(Number);
+  const first = lines[0].trim().split(/\\s+/).map(Number);
   if (first.length < 2) return;
   const k = first[1];
-  const nums = lines[1].trim() ? lines[1].trim().split(/\s+/).map(Number) : [];
+  const nums = lines[1].trim() ? lines[1].trim().split(/\\s+/).map(Number) : [];
   process.stdout.write(String(longestSubarray(nums, k)));
 })();`;
   }
@@ -309,7 +309,7 @@ const buildJavaScriptHarness = (problemSlug, userCode) => {
 
 (function driver() {
   const fs = require('fs');
-  const tokens = fs.readFileSync(0, 'utf8').trim().split(/\s+/);
+  const tokens = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);
   if (!tokens.length) return;
   const n = parseInt(tokens[0], 10) || 0;
   const nums = tokens.slice(1, 1 + n).map(Number);
@@ -325,7 +325,7 @@ const buildJavaScriptHarness = (problemSlug, userCode) => {
 
 (function driver() {
   const fs = require('fs');
-  const tokens = fs.readFileSync(0, 'utf8').trim().split(/\s+/);
+  const tokens = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);
   if (!tokens.length) return;
   const n = parseInt(tokens[0], 10) || 0;
   const nums = tokens.slice(1, 1 + n).map(Number);
@@ -453,20 +453,116 @@ class Main {
   return userCode;
 };
 
-const buildExecutableCode = (problemOrSlug, language, userCode) => {
-  if (!problemOrSlug || !language || !userCode) return userCode;
+const findMatchingBrace = (source, openBrace) => {
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
 
-  const configured = buildConfiguredHarness(problemOrSlug, language, userCode);
-  if (configured) return configured;
+  for (let index = openBrace; index < source.length; index++) {
+    const current = source[index];
+    const next = source[index + 1];
 
-  const { slug } = resolveProblem(problemOrSlug);
+    if (lineComment) {
+      if (current === '\n') lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (current === '*' && next === '/') {
+        blockComment = false;
+        index++;
+      }
+      continue;
+    }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (current === '\\') escaped = true;
+      else if (current === quote) quote = null;
+      continue;
+    }
+    if (current === '/' && next === '/') {
+      lineComment = true;
+      index++;
+    } else if (current === '/' && next === '*') {
+      blockComment = true;
+      index++;
+    } else if (current === '"' || current === "'") {
+      quote = current;
+    } else if (current === '{') {
+      depth++;
+    } else if (current === '}' && --depth === 0) {
+      return index;
+    }
+  }
 
-  if (language === 'cpp') return buildCppHarness(slug, userCode);
-  if (language === 'python') return buildPythonHarness(slug, userCode);
-  if (language === 'javascript') return buildJavaScriptHarness(slug, userCode);
-  if (language === 'java') return buildJavaHarness(slug, userCode);
+  return -1;
+};
 
-  return userCode;
+const instrumentCppMain = (code, marker) => {
+  const mainMatch = /\b(?:int|signed)\s+main\s*\([^)]*\)\s*\{/m.exec(code);
+  if (!mainMatch) return code;
+
+  const openBrace = code.indexOf('{', mainMatch.index + mainMatch[0].length - 1);
+  const closeBrace = findMatchingBrace(code, openBrace);
+  if (closeBrace < 0) return code;
+
+  const markerStatement = `std::cout << ${JSON.stringify(marker)};`;
+  const body = code
+    .slice(openBrace + 1, closeBrace)
+    .replace(/\breturn\s+(0|EXIT_SUCCESS)\s*;/g, `${markerStatement} return $1;`);
+  return `${code.slice(0, openBrace + 1)}${body}\n${markerStatement}\n${code.slice(closeBrace)}`;
+};
+
+const instrumentJavaMain = (code, marker) => {
+  const mainMatch = /\bstatic\s+void\s+main\s*\([^)]*\)\s*\{/m.exec(code);
+  if (!mainMatch) return code;
+
+  const openBrace = code.indexOf('{', mainMatch.index + mainMatch[0].length - 1);
+  const closeBrace = findMatchingBrace(code, openBrace);
+  if (closeBrace < 0) return code;
+
+  const markerStatement = `System.out.print(${JSON.stringify(marker)});`;
+  const body = code
+    .slice(openBrace + 1, closeBrace)
+    .replace(/\breturn\s*;/g, `${markerStatement} return;`);
+  return `${code.slice(0, openBrace + 1)}${body}\n${markerStatement}\n${code.slice(closeBrace)}`;
+};
+
+const appendCompletionMarker = (code, language, marker) => {
+  if (language === 'cpp') {
+    return `#include <iostream>\n${instrumentCppMain(code, marker)}\n`;
+  }
+
+  if (language === 'java') {
+    return instrumentJavaMain(code, marker);
+  }
+
+  const quotedMarker = JSON.stringify(marker);
+  if (language === 'python') return `${code}\nprint(${quotedMarker})\n`;
+  if (language === 'javascript') return `${code}\nprocess.stdout.write(${quotedMarker});\n`;
+  return code;
+};
+
+const buildExecutableCode = (problemOrSlug, language, userCode, completionMarker) => {
+  let executableCode = userCode;
+  if (problemOrSlug && language && userCode) {
+    const configured = buildConfiguredHarness(problemOrSlug, language, userCode);
+    if (configured) {
+      executableCode = configured;
+    } else {
+      const { slug } = resolveProblem(problemOrSlug);
+
+      if (language === 'cpp') executableCode = buildCppHarness(slug, userCode);
+      if (language === 'python') executableCode = buildPythonHarness(slug, userCode);
+      if (language === 'javascript') executableCode = buildJavaScriptHarness(slug, userCode);
+      if (language === 'java') executableCode = buildJavaHarness(slug, userCode);
+    }
+  }
+
+  return completionMarker
+    ? appendCompletionMarker(executableCode, language, completionMarker)
+    : executableCode;
 };
 
 module.exports = { buildExecutableCode, compareOutput };

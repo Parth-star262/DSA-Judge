@@ -4,10 +4,13 @@ const getBullmqConnection = () => {
   const url = process.env.REDIS_URL;
   if (url) {
     const parsed = new URL(url);
+    const database = Number.parseInt(parsed.pathname.slice(1), 10);
     return {
       host: parsed.hostname,
       port: Number(parsed.port || 6379),
-      password: parsed.password || undefined,
+      username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+      password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+      db: Number.isInteger(database) && database >= 0 ? database : undefined,
       maxRetriesPerRequest: null,
       tls: parsed.protocol === 'rediss:' ? {} : undefined,
     };

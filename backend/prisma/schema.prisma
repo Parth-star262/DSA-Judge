@@ -178,6 +178,7 @@ model Submission {
   totalCases         Int                 @default(0)
   passedCases        Int                 @default(0)
   executionTime      Float?
+  errorMessage       String?
   complexityEstimate String?
   submittedAt        DateTime            @default(now())
   contestSubmissions ContestSubmission[]
@@ -189,12 +190,16 @@ model Submission {
 
 enum Verdict {
   PENDING
+  COMPILING
   RUNNING
   ACCEPTED
   PARTIAL
   WRONG_ANSWER
   TLE
   RUNTIME_ERROR
+  MEMORY_LIMIT_EXCEEDED
+  COMPILATION_ERROR
+  INTERNAL_ERROR
 }
 
 model UserProgress {

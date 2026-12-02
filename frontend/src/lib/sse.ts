@@ -15,6 +15,8 @@ export interface JudgeResult {
   passedCases: number;
   totalCases: number;
   executionTime: number;
+  errorMessage?: string;
+  stderr?: string;
   complexityEstimate?: string;
   optimalComplexity?: string;
   complexityMatch?: boolean;

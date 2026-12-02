@@ -50,11 +50,13 @@ app.get('/health/ready', async (req, res) => {
   const { logger } = require('./middleware/logger');
   try {
     const prisma = require('./services/prisma');
+    const { redis } = require('./services/redis');
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ready', db: 'connected' });
+    await redis.ping();
+    res.json({ status: 'ready', db: 'connected', redis: 'connected' });
   } catch (err) {
-    logger.error({ err }, 'Health check: DB not ready');
-    res.status(503).json({ status: 'not ready', db: 'disconnected', error: err.message });
+    logger.error({ err }, 'Health check: database or Redis not ready');
+    res.status(503).json({ status: 'not ready', error: err.message });
   }
 });
 
@@ -87,21 +89,19 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   const { logger } = require('./middleware/logger');
-  const { exec } = require('child_process');
+  const { assertJDoodleConfiguration } = require('./services/jdoodle');
+  assertJDoodleConfiguration();
 
   if (process.env.ENABLE_WORKER === 'true') {
     const { startWorker } = require('./workers/judgeWorker');
     startWorker();
-    logger.warn('[API] ENABLE_WORKER=true; prefer running the standalone worker service in production');
+    logger.info('[API] Embedded judge worker enabled');
   }
-
-  exec('g++ --version', (err, stdout, stderr) => {
-    if (err) logger.warn({ err: err.message }, '[Diagnostic] g++ not found');
-    else logger.info({ version: stdout.trim() }, '[Diagnostic] g++ available');
-  });
 
   app.listen(PORT, () => {
     logger.info({ port: PORT }, `DSA Judge API started on http://localhost:${PORT}`);
+    const { startSubmissionReaper } = require('./services/submissionTimeout');
+    startSubmissionReaper(logger);
   });
 };
 
