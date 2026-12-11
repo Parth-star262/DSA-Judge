@@ -510,7 +510,7 @@ const instrumentCppMain = (code, marker) => {
   const markerStatement = `std::cout << ${JSON.stringify(marker)};`;
   const body = code
     .slice(openBrace + 1, closeBrace)
-    .replace(/\breturn\s+(0|EXIT_SUCCESS)\s*;/g, `${markerStatement} return $1;`);
+    .replace(/\breturn\s+(0|EXIT_SUCCESS)\s*;/g, `{ ${markerStatement} return $1; }`);
   return `${code.slice(0, openBrace + 1)}${body}\n${markerStatement}\n${code.slice(closeBrace)}`;
 };
 
@@ -525,7 +525,7 @@ const instrumentJavaMain = (code, marker) => {
   const markerStatement = `System.out.print(${JSON.stringify(marker)});`;
   const body = code
     .slice(openBrace + 1, closeBrace)
-    .replace(/\breturn\s*;/g, `${markerStatement} return;`);
+    .replace(/\breturn\s*;/g, `{ ${markerStatement} return; }`);
   return `${code.slice(0, openBrace + 1)}${body}\n${markerStatement}\n${code.slice(closeBrace)}`;
 };
 

@@ -36,4 +36,28 @@ describe('JavaScript problem harness', () => {
     expect(code).not.toContain(`std::cout << "${marker}"; return 1;`);
     expect(code).not.toContain('~DsaJudgeCompletion');
   });
+
+  it('wraps C++ single-line early returns in a block with the completion marker', () => {
+    const marker = '__DSA_JUDGE_COMPLETE_CPP_GUARD__';
+    const code = buildExecutableCode(
+      'custom-problem',
+      'cpp',
+      'int main() { if (false) return 0; else std::cout << "ok"; return 0; }',
+      marker
+    );
+
+    expect(code).toContain(`if (false) { std::cout << "${marker}"; return 0; } else`);
+  });
+
+  it('wraps Java single-line early returns in a block with the completion marker', () => {
+    const marker = '__DSA_JUDGE_COMPLETE_JAVA_GUARD__';
+    const code = buildExecutableCode(
+      'custom-problem',
+      'java',
+      'class Main { public static void main(String[] args) { if (false) return; else System.out.print("ok"); } }',
+      marker
+    );
+
+    expect(code).toContain(`if (false) { System.out.print("${marker}"); return; } else`);
+  });
 });
