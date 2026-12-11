@@ -7,7 +7,7 @@ services:
     repo: https://github.com/Parth-star262/DSA-Judge
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    dockerCommand: /bin/sh -c "node prisma/cleanup.js && npx prisma db push && node prisma/seed.js && exec node src/index.js"
+    dockerCommand: /bin/sh -c "npx prisma db push && node prisma/cleanup.js && node prisma/seed.js && exec node src/index.js"
     healthCheckPath: /health/ready
     envVars:
       - key: DATABASE_URL
