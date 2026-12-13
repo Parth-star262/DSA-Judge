@@ -163,6 +163,16 @@ describe('JDoodle execution provider', () => {
     });
   });
 
+  it('identifies JDoodle unauthorized responses as invalid hosted credentials', async () => {
+    axios.post.mockResolvedValue({ data: { error: 'Unauthorized Request' } });
+
+    await expect(compileCode('source', 'cpp')).rejects.toMatchObject({
+      code: 'JDOODLE_INVALID_CREDENTIALS',
+      statusCode: 503,
+      message: expect.stringContaining('JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET in Render'),
+    });
+  });
+
   it.each([
     ['execution timeout', 'Execution timed out.', 5],
     ['runtime exception', 'Exception in thread "main" java.lang.ArithmeticException', 11],

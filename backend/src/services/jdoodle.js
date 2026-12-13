@@ -139,11 +139,14 @@ const providerError = (error, operation) => {
 
   const status = error.response?.status;
   if (status === 429) return new DailyCreditLimitError();
-  if (status === 401) {
-    return new ExecutionProviderError('JDoodle rejected the configured credentials. Check the client ID and secret.');
+  const providerMessage = error.response?.data?.error || error.response?.data?.message;
+  if (status === 401 || /\bunauthori[sz]ed\b/i.test(String(providerMessage || ''))) {
+    return new ExecutionProviderError(
+      'JDoodle rejected the configured API credentials. Verify JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET in Render.',
+      'JDOODLE_INVALID_CREDENTIALS'
+    );
   }
 
-  const providerMessage = error.response?.data?.error || error.response?.data?.message;
   const message = providerMessage
     ? `JDoodle ${operation} failed: ${String(providerMessage)}`
     : `JDoodle ${operation} request failed${status ? ` (HTTP ${status})` : ''}: ${error.message}`;
@@ -163,7 +166,9 @@ const requestJDoodle = async (path, payload, { signal, timeout } = {}) => {
     });
 
     if (response.data?.error) {
-      throw new ExecutionProviderError(`JDoodle request failed: ${String(response.data.error)}`);
+      const error = new Error(String(response.data.error));
+      error.response = { status: response.status, data: response.data };
+      throw error;
     }
     if (
       response.data?.statusCode !== undefined &&

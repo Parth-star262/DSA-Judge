@@ -24,21 +24,31 @@ const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    return Boolean(localStorage.getItem('token'));
-  });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      return;
-    }
+    let active = true;
+    const initializeAuth = async () => {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        if (active) setLoading(false);
+        return;
+      }
 
-    api.get('/auth/me')
-      .then(r => setUser(r.data))
-      .catch(() => localStorage.removeItem('token'))
-      .finally(() => setLoading(false));
+      try {
+        const response = await api.get('/auth/me');
+        if (active) setUser(response.data);
+      } catch {
+        localStorage.removeItem('token');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void Promise.resolve().then(initializeAuth);
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = (token: string, userData: User) => {
