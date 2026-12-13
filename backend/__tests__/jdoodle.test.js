@@ -111,6 +111,28 @@ describe('JDoodle execution provider', () => {
     await expect(getDailyCreditUsage()).rejects.toThrow('invalid daily credit usage response');
   });
 
+  it('trims whitespace from configured credentials before sending requests', async () => {
+    process.env.JDOODLE_CLIENT_ID = '  test-client-id \n';
+    process.env.JDOODLE_CLIENT_SECRET = '\ttest-client-secret  ';
+    axios.post.mockResolvedValue({ data: { compilationStatus: 0, output: '' } });
+
+    await compileCode('source', 'cpp');
+
+    expect(axios.post.mock.calls[0][1]).toMatchObject({
+      clientId: 'test-client-id',
+      clientSecret: 'test-client-secret',
+    });
+  });
+
+  it('rejects credentials that contain only whitespace without contacting JDoodle', async () => {
+    process.env.JDOODLE_CLIENT_ID = ' \t ';
+
+    await expect(compileCode('source', 'cpp')).rejects.toThrow(
+      'JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET are required'
+    );
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
   it('does not execute when the configured daily cap is exhausted', async () => {
     process.env.JDOODLE_DAILY_CREDIT_LIMIT = '2';
     axios.post.mockResolvedValue({ data: { used: 2 } });

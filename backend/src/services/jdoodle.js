@@ -128,10 +128,13 @@ const getDailyCreditLimit = () => {
 };
 
 const assertJDoodleConfiguration = () => {
-  if (!process.env.JDOODLE_CLIENT_ID || !process.env.JDOODLE_CLIENT_SECRET) {
+  const clientId = (process.env.JDOODLE_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.JDOODLE_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret) {
     throw new Error('JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET are required for sandboxed code execution');
   }
   getDailyCreditLimit();
+  return { clientId, clientSecret };
 };
 
 const providerError = (error, operation) => {
@@ -154,11 +157,10 @@ const providerError = (error, operation) => {
 };
 
 const requestJDoodle = async (path, payload, { signal, timeout } = {}) => {
-  assertJDoodleConfiguration();
+  const credentials = assertJDoodleConfiguration();
   try {
     const response = await axios.post(`${API_URL}/${path}`, {
-      clientId: process.env.JDOODLE_CLIENT_ID,
-      clientSecret: process.env.JDOODLE_CLIENT_SECRET,
+      ...credentials,
       ...payload,
     }, {
       timeout: timeout || EXECUTION_TIMEOUT_MS,
